@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vietnam War: Essay Planner Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+        .card {
+            cursor: grab;
+            transition: all 0.2s ease-in-out;
+            touch-action: none;
+            height: 100px; /* All cards have a consistent height */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.75rem;
+        }
+        .card:active {
+            cursor: grabbing;
+            transform: scale(1.05);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .drop-zone {
+            transition: background-color 0.2s ease-in-out, border-color 0.2s ease-in-out;
+        }
+        .drop-zone.drag-over {
+            background-color: #e0f2fe; /* light blue */
+            border-color: #38bdf8; /* sky blue */
+        }
+        .modal {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            position: fixed;
+            z-index: 50;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+        }
+        .modal-content {
+            animation: fadeIn 0.3s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1.0); }
+        }
+        .glowing-border {
+            box-shadow: 0 0 5px #f59e0b, 0 0 10px #f59e0b, 0 0 15px #f59e0b;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        .shake-it {
+            animation: shake 0.82s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        /* For horizontal scrollbar styling */
+        #evidence-bank::-webkit-scrollbar {
+            height: 8px;
+        }
+        #evidence-bank::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        #evidence-bank::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        #evidence-bank::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-900">Vietnam War Essay Planner 🇻🇳</h1>
+            <p class="text-gray-600 mt-2">Plan your AS91233 essay on the causes and consequences of US escalation.</p>
+        </header>
+
+        <div class="flex flex-col gap-6">
+
+            <!-- Evidence Bank -->
+            <div id="evidence-bank-container" class="w-full bg-white p-4 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4 text-center border-b pb-2">Drag an Evidence Card Down</h2>
+                <div id="evidence-bank" class="flex overflow-x-auto space-x-4 p-2 bg-gray-50 rounded-md min-h-[140px]">
+                    <!-- Cards will be dynamically inserted here -->
+                </div>
+            </div>
+
+            <!-- Essay Structure Drop Zones -->
+            <div class="w-full grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div id="causes" class="drop-zone bg-white p-4 rounded-lg shadow-md border-2 border-dashed border-gray-300">
+                    <h3 class="text-lg font-semibold text-center text-blue-700 mb-3">➡️ Causes of US Escalation</h3>
+                    <div class="min-h-[300px] space-y-2 card-container"></div>
+                </div>
+                <div id="linking" class="drop-zone bg-white p-4 rounded-lg shadow-md border-2 border-dashed border-gray-300 glowing-border">
+                     <h3 class="text-lg font-semibold text-center text-amber-600 mb-3">🔄 Linking Evidence (Shows Change)</h3>
+                    <div class="min-h-[300px] space-y-2 card-container"></div>
+                </div>
+                <div id="consequences" class="drop-zone bg-white p-4 rounded-lg shadow-md border-2 border-dashed border-gray-300">
+                    <h3 class="text-lg font-semibold text-center text-green-700 mb-3">⬅️ Consequences of US Escalation</h3>
+                    <div class="min-h-[300px] space-y-2 card-container"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Action Buttons -->
+        <div class="text-center mt-8 space-x-4">
+             <button id="reset-button" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition-transform transform hover:scale-105">
+                Reset Game
+            </button>
+            <button id="check-plan-button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition-transform transform hover:scale-105">
+                Check My Plan
+            </button>
+            <button id="generate-plan-button" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition-transform transform hover:scale-105">
+                Generate My Essay Plan
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Explanation Modal -->
+    <div id="explanation-modal" class="modal">
+        <div class="modal-content bg-white p-6 rounded-lg shadow-2xl w-11/12 md:w-1/2 mx-auto">
+            <h2 class="text-xl font-bold mb-4" id="modal-title">Explain Your Reasoning</h2>
+            <p class="mb-4">Why does this card fit here? Explain its significance in one or two sentences.</p>
+            <textarea id="explanation-textarea" class="w-full p-2 border border-gray-300 rounded-md h-28 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"></textarea>
+            <div class="mt-4 text-right">
+                <button id="cancel-explanation" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded mr-2">Cancel</button>
+                <button id="save-explanation" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card Detail/Edit Modal -->
+    <div id="card-detail-modal" class="modal">
+        <div class="modal-content bg-white p-6 rounded-lg shadow-2xl w-11/12 md:w-2/3 lg:w-1/2 mx-auto flex flex-col max-h-[80vh]">
+            <h2 class="text-2xl font-bold mb-4 border-b pb-3" id="detail-modal-title"></h2>
+            <p class="mb-4 text-gray-600">Edit your justification for this point below:</p>
+            <textarea id="detail-modal-textarea" class="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 flex-grow"></textarea>
+            <div class="mt-6 text-right">
+                <button id="save-detail-modal" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded">Save & Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Feedback/Plan Modal -->
+    <div id="output-modal" class="modal">
+        <div class="modal-content bg-white p-6 rounded-lg shadow-2xl w-11/12 md:w-2/3 lg:w-1/2 mx-auto mt-10 max-h-[90vh] overflow-y-auto">
+             <div class="flex justify-between items-center border-b pb-3 mb-4">
+                <h2 class="text-2xl font-bold" id="output-title"></h2>
+                <button id="close-output-modal" class="text-gray-500 hover:text-gray-800 text-3xl">&times;</button>
+            </div>
+            <div id="output-content" class="prose max-w-none"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA ---
+        const initialCardsData = [
+            { id: 'card-1', text: 'Domino Theory', type: 'cause', info: 'The US belief that if one country fell to communism, neighboring countries would also fall.' },
+            { id: 'card-2', text: 'Gulf of Tonkin Incident (1964)', type: 'cause', info: 'Alleged attacks on US ships which led to Congress giving President Johnson broad war powers.' },
+            { id: 'card-3', text: 'Containment Policy', type: 'cause', info: 'The US foreign policy goal of stopping the spread of communism.' },
+            { id: 'card-4', text: 'Assassination of Diem (1963)', type: 'cause', info: 'The overthrow of the South Vietnamese leader created political instability, requiring deeper US involvement.' },
+            { id: 'card-5', text: 'LBJ\'s Presidency', type: 'cause', info: 'Lyndon B. Johnson\'s determination not to be the president who "lost" Vietnam.' },
+            { id: 'card-6', text: 'Operation Rolling Thunder (1965-68)', type: 'consequence', info: 'A massive bombing campaign against North Vietnam that failed to stop the flow of supplies and hardened enemy resolve.' },
+            { id: 'card-7', text: 'Tet Offensive (1968)', type: 'linking', info: 'A major military campaign by North Vietnam. A military defeat for them, but a huge political and psychological blow to the US, changing public perception.' },
+            { id: 'card-8', text: 'My Lai Massacre (1968)', type: 'consequence', info: 'The killing of hundreds of unarmed Vietnamese civilians by US soldiers, which horrified the American public when it became public.' },
+            { id: 'card-9', text: 'Anti-War Protests', type: 'consequence', info: 'Growing opposition to the war within the US, particularly on college campuses, putting pressure on the government.' },
+            { id: 'card-10', text: 'Kent State Shootings (1970)', type: 'consequence', info: 'National Guardsmen killed four student protestors, deepening divisions in American society over the war.' },
+            { id: 'card-11', text: 'Ho Chi Minh Trail', type: 'linking', info: 'A supply route for North Vietnam. US failure to stop it showed the limits of their military strategy and led to further escalation, which in turn had more consequences.' },
+            { id: 'card-12', text: 'Guerilla Warfare', type: 'linking', info: 'Vietcong tactics that frustrated the conventional US army, leading to changes in US strategy (like Search & Destroy) and impacting soldier morale.' },
+            { id: 'card-13', text: 'Credibility Gap', type: 'consequence', info: 'The growing distrust between what the Johnson administration was reporting and what was actually happening in Vietnam.' },
+            { id: 'card-14', text: 'US Withdrawal (Vietnamization)', type: 'consequence', info: 'Nixon\'s policy to shift fighting to South Vietnamese forces, a direct result of domestic pressure and military stalemate.' },
+            { id: 'card-15', text: 'President Eisenhower', type: 'context', info: 'Supported Diem\'s regime in the South and articulated the "Domino Theory". His presidency set the stage for deeper involvement.' },
+            { id: 'card-16', text: 'President Kennedy', type: 'context', info: 'Increased the number of military "advisors" and approved the coup against Diem, deepening US commitment.' },
+            { id: 'card-17', text: 'President Johnson', type: 'context', info: 'Used the Gulf of Tonkin incident to dramatically escalate the war with Operation Rolling Thunder and ground troops.' },
+            { id: 'card-18', text: 'President Nixon', type: 'context', info: 'Implemented "Vietnamization" to withdraw US troops while expanding bombing campaigns into Cambodia, leading to the end of US involvement.' },
+        ];
+
+        const keyHistoricalIdeas = [
+            'Containment', 'Domino Theory', 'USSR', 'Communism', 'Capitalism', 'Iron Curtain', 'Salami Tactics', 
+            'Nuclear War', 'Dictatorship', 'Democracy', 'Liberation', 'Korea', 'Dien Bien Phu', 'French Colonisation', 
+            'Ho Chi Minh', 'Viet minh', 'President Diem', 'Hilsman Telegram', 'Coup', 'Assassination', 'Gulf of Tonkin', 
+            'Humiliation', 'Operation Rolling Thunder', 'Search & Destroy', 'Viet Cong', 'Guerilla', 'Ho Chi Minh Trail', 
+            'My Lai', 'Kent State', 'Protest Music', 'Protest Photographers', 'Returning Service Men', 'Cover of Darkness', 'Memorialisation'
+        ];
+
+        let cardsData = JSON.parse(JSON.stringify(initialCardsData));
+
+        // --- DOM ELEMENTS ---
+        const evidenceBank = document.getElementById('evidence-bank');
+        const dropZones = document.querySelectorAll('.drop-zone');
+        const explanationModal = document.getElementById('explanation-modal');
+        const detailModal = document.getElementById('card-detail-modal');
+        const outputModal = document.getElementById('output-modal');
+        const resetButton = document.getElementById('reset-button');
+        const explanationTextarea = document.getElementById('explanation-textarea');
+        const saveExplanationBtn = document.getElementById('save-explanation');
+        const cancelExplanationBtn = document.getElementById('cancel-explanation');
+        const saveDetailBtn = document.getElementById('save-detail-modal');
+
+        let draggedCard = null;
+        let originalParent = null;
+        let currentDropZone = null;
+        let cardToEdit = null;
+
+        // --- INITIALIZATION ---
+        function initializeGame() {
+            evidenceBank.innerHTML = '';
+            document.querySelectorAll('.card-container').forEach(c => c.innerHTML = '');
+            cardsData = JSON.parse(JSON.stringify(initialCardsData));
+            
+            cardsData.forEach(card => {
+                const cardElement = createCardElement(card);
+                evidenceBank.appendChild(cardElement);
+            });
+            addDragListenersToAllCards();
+        }
+
+        function createCardElement(card) {
+            const cardElement = document.createElement('div');
+            cardElement.id = card.id;
+            cardElement.draggable = true;
+            cardElement.dataset.info = card.info;
+            cardElement.dataset.type = card.type;
+            cardElement.dataset.explanation = '';
+            
+            let frontColor = 'bg-yellow-100 border-yellow-200';
+            let textColor = 'text-yellow-800';
+            if (card.type === 'context') {
+                frontColor = 'bg-gray-200 border-gray-300';
+                textColor = 'text-gray-800';
+            }
+            cardElement.className = `card flex-shrink-0 w-40 rounded-md shadow border ${frontColor} ${textColor}`;
+            cardElement.innerHTML = `<strong class="text-center">${card.text}</strong>`;
+
+            return cardElement;
+        }
+        
+        // --- DRAG & DROP LOGIC ---
+        function addDragListenersToAllCards() {
+            const cards = document.querySelectorAll('.card');
+            cards.forEach(card => {
+                card.removeEventListener('dragstart', handleDragStart);
+                card.removeEventListener('dragend', handleDragEnd);
+                card.removeEventListener('touchstart', handleTouchStart);
+                card.removeEventListener('touchmove', handleTouchMove);
+                card.removeEventListener('touchend', handleTouchEnd);
+
+                card.addEventListener('dragstart', handleDragStart);
+                card.addEventListener('dragend', handleDragEnd);
+                card.addEventListener('touchstart', handleTouchStart, { passive: false });
+                card.addEventListener('touchmove', handleTouchMove, { passive: false });
+                card.addEventListener('touchend', handleTouchEnd);
+            });
+        }
+
+        function handleDragStart(e) {
+            draggedCard = this;
+            originalParent = this.parentNode;
+            setTimeout(() => this.style.visibility = 'hidden', 0);
+            e.dataTransfer.setData('text/plain', this.id);
+        }
+
+        function handleDragEnd() {
+            if (draggedCard) {
+                draggedCard.style.visibility = 'visible';
+            }
+        }
+
+        dropZones.forEach(zone => {
+            zone.addEventListener('dragover', handleDragOver);
+            zone.addEventListener('dragleave', handleDragLeave);
+            zone.addEventListener('drop', handleDrop);
+        });
+        
+        let clone = null;
+        
+        function handleTouchStart(e) {
+            const targetCard = e.target.closest('.card');
+            if (!targetCard || targetCard.closest('.card-container')) return;
+
+            e.preventDefault();
+            draggedCard = targetCard;
+            originalParent = draggedCard.parentNode;
+            
+            clone = draggedCard.cloneNode(true);
+            document.body.appendChild(clone);
+            clone.style.position = 'absolute';
+            clone.style.pointerEvents = 'none';
+            clone.style.opacity = '0.8';
+            clone.style.zIndex = '1000';
+            draggedCard.style.opacity = '0.5';
+            
+            updateClonePosition(e);
+        }
+        
+        function handleTouchMove(e) {
+            if (!draggedCard || !clone) return;
+            e.preventDefault();
+            updateClonePosition(e);
+        }
+        
+        function updateClonePosition(e) {
+            const touch = e.touches[0];
+            // Position the visual clone based on the touch coordinates
+            clone.style.left = touch.clientX - (clone.offsetWidth / 2) + 'px';
+            clone.style.top = (touch.clientY - (clone.offsetHeight / 2) + window.scrollY) + 'px';
+
+            // Get the touch coordinates relative to the viewport
+            const touchX = touch.clientX;
+            const touchY = touch.clientY;
+
+            // Check each drop zone to see if the touch point is within its boundaries
+            document.querySelectorAll('.drop-zone').forEach(zone => {
+                // Get the zone's boundaries relative to the viewport
+                const rect = zone.getBoundingClientRect();
+                
+                // Compare the viewport-relative coordinates
+                if (
+                    touchX >= rect.left &&
+                    touchX <= rect.right &&
+                    touchY >= rect.top &&
+                    touchY <= rect.bottom
+                ) {
+                    zone.classList.add('drag-over');
+                } else {
+                    zone.classList.remove('drag-over');
+                }
+            });
+        }
+        
+        function handleTouchEnd(e) {
+            if (!draggedCard) return;
+
+            const touch = e.changedTouches[0];
+            let dropTarget = null;
+
+            for (const zone of dropZones) {
+                const rect = zone.getBoundingClientRect();
+                if (
+                    touch.clientX >= rect.left &&
+                    touch.clientX <= rect.right &&
+                    touch.clientY >= rect.top &&
+                    touch.clientY <= rect.bottom
+                ) {
+                    dropTarget = zone;
+                    break;
+                }
+            }
+
+            if (clone) {
+                document.body.removeChild(clone);
+                clone = null;
+            }
+
+            draggedCard.style.opacity = '1';
+
+            if (dropTarget) {
+                handleDrop({ target: dropTarget, preventDefault: () => {} });
+            } else {
+                draggedCard = null;
+                originalParent = null;
+            }
+
+            document.querySelectorAll('.drop-zone').forEach(zone => zone.classList.remove('drag-over'));
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            this.classList.add('drag-over');
+        }
+
+        function handleDragLeave() {
+            this.classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            this.classList.remove('drag-over');
+            
+            if (draggedCard) {
+                currentDropZone = this;
+                const dropZoneId = this.id;
+                
+                const modalTitle = document.getElementById('modal-title');
+                modalTitle.textContent = `Why is "${draggedCard.querySelector('strong').textContent}" a ${dropZoneId}?`;
+                explanationTextarea.value = draggedCard.dataset.explanation || '';
+                explanationModal.style.display = 'flex';
+                explanationTextarea.focus();
+            }
+        }
+        
+        function handleSaveExplanation() {
+            const explanation = explanationTextarea.value;
+            if (explanation.trim() && draggedCard && currentDropZone) {
+                draggedCard.dataset.explanation = explanation;
+                draggedCard.classList.remove('w-40', 'flex-shrink-0');
+                draggedCard.classList.add('w-full');
+
+                const cardContainer = currentDropZone.querySelector('.card-container');
+                cardContainer.appendChild(draggedCard);
+                draggedCard.style.visibility = 'visible';
+                updateCardColor(draggedCard, currentDropZone.id);
+                addDetailListener(draggedCard);
+                
+                explanationModal.style.display = 'none';
+                draggedCard = null;
+                currentDropZone = null;
+            } else {
+                const modalContent = explanationModal.querySelector('.modal-content');
+                modalContent.classList.add('shake-it');
+                explanationTextarea.classList.add('border-red-500', 'ring-red-500');
+                setTimeout(() => {
+                    modalContent.classList.remove('shake-it');
+                    explanationTextarea.classList.remove('border-red-500', 'ring-red-500');
+                }, 820);
+            }
+        }
+
+        function handleCancelExplanation() {
+            explanationModal.style.display = 'none';
+            if (draggedCard) {
+                draggedCard.style.visibility = 'visible';
+            }
+            draggedCard = null;
+            currentDropZone = null;
+        }
+
+        saveExplanationBtn.addEventListener('click', handleSaveExplanation);
+        cancelExplanationBtn.addEventListener('click', handleCancelExplanation);
+
+        function addDetailListener(card) {
+            card.addEventListener('click', () => {
+                cardToEdit = card;
+                document.getElementById('detail-modal-title').textContent = card.querySelector('strong').textContent;
+                document.getElementById('detail-modal-textarea').value = card.dataset.explanation;
+                detailModal.style.display = 'flex';
+            });
+        }
+
+        saveDetailBtn.addEventListener('click', () => {
+            if (cardToEdit) {
+                cardToEdit.dataset.explanation = document.getElementById('detail-modal-textarea').value;
+                detailModal.style.display = 'none';
+                cardToEdit = null;
+            }
+        });
+        
+        function updateCardColor(card, zoneId) {
+            card.className = 'card w-full rounded-md shadow border'; // Reset classes
+            
+            let frontColor, borderColor, textColor;
+
+             switch(zoneId) {
+                case 'causes':
+                    [frontColor, borderColor, textColor] = ['bg-blue-100', 'border-blue-200', 'text-blue-800'];
+                    break;
+                case 'consequences':
+                    [frontColor, borderColor, textColor] = ['bg-green-100', 'border-green-200', 'text-green-800'];
+                    break;
+                case 'linking':
+                    [frontColor, borderColor, textColor] = ['bg-amber-100', 'border-amber-200', 'text-amber-800'];
+                    break;
+             }
+             if (card.dataset.type === 'context') {
+                 [frontColor, borderColor, textColor] = ['bg-gray-200', 'border-gray-300', 'text-gray-800'];
+             }
+            card.classList.add(frontColor, borderColor, textColor);
+            card.querySelector('strong').className = `text-center`;
+        }
+
+        // --- MODAL & FEEDBACK LOGIC ---
+        document.getElementById('check-plan-button').addEventListener('click', checkPlan);
+        document.getElementById('generate-plan-button').addEventListener('click', generatePlan);
+        document.getElementById('close-output-modal').addEventListener('click', () => outputModal.style.display = 'none');
+        resetButton.addEventListener('click', initializeGame);
+
+        // --- RIGID SELF-MARKING FUNCTION ---
+        function checkPlan() {
+            const allPlacedCards = Array.from(document.querySelectorAll('.card-container .card'));
+            let feedback = '<h3>Feedback based on NCEA Assessment Criteria:</h3>';
+
+            if (allPlacedCards.length === 0) {
+                feedback += `<p>Drag some cards into the columns to get started!</p>`;
+                showOutputModal('Essay Plan Feedback', feedback);
+                return;
+            }
+
+            let allExplanations = allPlacedCards.map(c => c.dataset.explanation.toLowerCase()).join(' ');
+            let usedKeyIdeas = new Set();
+            keyHistoricalIdeas.forEach(idea => {
+                if (allExplanations.includes(idea.toLowerCase())) {
+                    usedKeyIdeas.add(idea);
+                }
+            });
+
+            let isAchieved = false, isMerit = false, isExcellence = false;
+
+            // Achievement Criteria: Examines a cause AND a consequence with some supporting evidence.
+            const hasCause = allPlacedCards.some(c => c.closest('#causes') && c.dataset.explanation.length > 15);
+            const hasConsequence = allPlacedCards.some(c => c.closest('#consequences') && c.dataset.explanation.length > 15);
+            if (hasCause && hasConsequence) {
+                isAchieved = true;
+            }
+
+            // Merit Criteria: Examines IN DEPTH, with detailed supporting evidence.
+            const inDepthKeywords = ['because', 'led to', 'resulted in', 'therefore', 'as a result', 'consequently', 'due to'];
+            const inDepthExplanationsCount = allPlacedCards.filter(c => {
+                const explanation = c.dataset.explanation.toLowerCase();
+                return explanation.length > 40 && inDepthKeywords.some(kw => explanation.includes(kw));
+            }).length;
+            if (isAchieved && inDepthExplanationsCount >= 2 && allPlacedCards.length >= 4 && usedKeyIdeas.size >= 3) {
+                isMerit = true;
+            }
+
+            // Excellence Criteria: Comprehensively examines, showing INSIGHT and perceptive judgements.
+            const insightKeywords = ['significant', 'most important', 'crucial', 'turning point', 'furthermore', 'however', 'interconnected', 'nuanced', 'evaluated'];
+            const insightfulExplanationsCount = allPlacedCards.filter(c => {
+                const explanation = c.dataset.explanation.toLowerCase();
+                return insightKeywords.some(kw => explanation.includes(kw));
+            }).length;
+            const hasLinkingEvidence = allPlacedCards.some(c => c.closest('#linking') && c.dataset.explanation.length > 40);
+            if (isMerit && (insightfulExplanationsCount >= 1 || hasLinkingEvidence) && usedKeyIdeas.size >= 5) {
+                isExcellence = true;
+            }
+
+            // --- Generate Feedback Text based on official reports ---
+            feedback += "<h4>Achievement</h4>";
+            if (isAchieved) {
+                feedback += `<p class="text-green-700">✅ <strong>On track for Achieved:</strong> Your plan examines both a cause and a consequence. You have incorporated some relevant historical evidence, which is the foundation of the standard.</p>`;
+            } else {
+                feedback += `<p class="text-red-700">❌ <strong>To meet Achieved:</strong> An essay must examine **both** a cause and a consequence. Make sure you have at least one card in the 'Causes' column and one in the 'Consequences' column, each with a clear explanation.</p>`;
+            }
+
+            feedback += "<hr class='my-4'>";
+            feedback += "<h4>Achievement with Merit</h4>";
+            if (isMerit) {
+                feedback += `<p class="text-green-700">✅ <strong>On track for Merit:</strong> Your plan shows an **in-depth** examination. Your justifications use detailed supporting evidence and explain **how and why** these points are causes or consequences, rather than just describing them.</p>`;
+            } else {
+                feedback += `<p class="text-orange-600">💡 <strong>To reach Merit:</strong> Your explanations need more depth. According to the report, Merit requires you to support key ideas with **accurate historical evidence**. Try to use more specific terms from the key ideas list and use linking words like '<strong>because</strong>' or '<strong>as a result</strong>' to show a clear, logical explanation.</p>`;
+            }
+
+            feedback += "<hr class='my-4'>";
+            feedback += "<h4>Achievement with Excellence</h4>";
+            if (isExcellence) {
+                feedback += `<p class="text-green-700">✅ <strong>On track for Excellence:</strong> Your plan is comprehensive and shows **insight**. You are making perceptive judgements by connecting different ideas and evaluating their significance, which is a key requirement for Excellence.</p>`;
+            } else {
+                feedback += `<p class="text-orange-600">💡 <strong>To reach Excellence:</strong> The key is to show **insight** and make **perceptive judgements**. Use the 'Linking' column to show how events are interconnected. In your justifications, try to **evaluate the significance** of events using words like '<strong>crucial</strong>', '<strong>most important</strong>', or '<strong>turning point</strong>'. This moves your plan from explaining to analysing.</p>`;
+            }
+
+            if (usedKeyIdeas.size > 0) {
+                feedback += "<hr class='my-4'><h4>Key Historical Ideas Used:</h4>";
+                feedback += `<p class="text-sm text-gray-600">${Array.from(usedKeyIdeas).join(', ')}</p>`;
+            }
+            
+            showOutputModal('Essay Plan Feedback', feedback);
+        }
+
+        function showOutputModal(title, content) {
+            document.getElementById('output-title').textContent = title;
+            document.getElementById('output-content').innerHTML = content;
+            outputModal.style.display = 'flex';
+        }
+
+        function generatePlan() {
+            let plan = '<h1>Vietnam War Essay Plan</h1>';
+            
+            plan += '<h2>Introduction</h2>';
+            plan += '<p><strong>Context:</strong> Briefly describe the Cold War context and initial US involvement (e.g., Domino Theory, advisors).</p>';
+            plan += '<p><strong>Argument:</strong> State your main argument. E.g., "The US escalation in Vietnam, driven by containment policy and events like the Gulf of Tonkin Incident, had profound consequences, including a divided American society and a re-evaluation of US foreign policy."</p>';
+
+            plan += '<h2>Body Paragraph 1: Causes of Escalation</h2>';
+            plan += '<ul>' + getPointsFromZone('causes') + '</ul>';
+
+            plan += '<h2>Body Paragraph 2: Consequences of Escalation</h2>';
+            plan += '<ul>' + getPointsFromZone('consequences') + '</ul>';
+
+            plan += '<h2>Body Paragraph 3: Linking Causes and Consequences (Showing Change)</h2>';
+            plan += '<ul>' + getPointsFromZone('linking') + '</ul>';
+            
+            plan += '<h2>Conclusion</h2>';
+            plan += '<p>Summarise your main points. Reiterate how the causes led to significant consequences and lasting change, both in Vietnam and the US. Reflect on the event\'s overall significance.</p>';
+
+            showOutputModal('Your Essay Plan', plan);
+        }
+
+        function getPointsFromZone(zoneId) {
+            const cards = document.querySelectorAll(`#${zoneId} .card`);
+            if (cards.length === 0) {
+                return '<li><i>No points added to this section yet. Drag some cards here!</i></li>';
+            }
+            let points = '';
+            cards.forEach(card => {
+                points += `<li><strong>${card.querySelector('strong').textContent}:</strong> ${card.dataset.explanation}</li>`;
+            });
+            return points;
+        }
+
+        // --- START THE GAME ---
+        initializeGame();
+
+    </script>
+</body>
+</html>
